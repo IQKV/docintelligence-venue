@@ -11,7 +11,7 @@
 - Model classes plus the mapper interface and its XML — no services, no Spring beans
 - `com.iqkv:foundation-mybatis-util` provides the PostgreSQL-native type handlers (JSONB, `vector`, `text[]`, UUID); the mapper XML names the ones it needs by class name. MyBatis itself is `optional` — every consumer already provides it
 - Mapper XML ships in the jar; consumers resolve it through their existing `classpath*:mappers/` scan
-- No test sources — `./mvnw verify` compiles, runs Checkstyle and packages only
+- Unit tests live in `src/test/java` (JUnit 5 + AssertJ, versions managed by the Spring Boot parent) — one `*Test` per row model plus `VenueEmbeddingTextTest`; `./mvnw verify` compiles, runs Checkstyle and the tests, then packages
 - Checkstyle enforced at `validate` phase via `com.iqkv:checkstyle-config`
 - JaCoCo: ≥ 90% instruction + line + branch coverage per class (`jacoco.skip=true` by default; CI enables it)
 
@@ -43,6 +43,17 @@ src/main/resources/mappers/venue/
 ├── MasterVenueMapper.xml         # Statements behind MasterVenueMapper — ships in the jar
 ├── MasterVenueAssetMapper.xml    # Statements behind MasterVenueAssetMapper — ships in the jar
 └── MasterVenueExternalMapper.xml # Statements behind MasterVenueExternalMapper — ships in the jar
+
+src/test/java/com/iqkv/docintelligence/venue/
+├── VenueTest.java                # Getter/setter round-trip for Venue
+├── VenueAssetTest.java           # Getter/setter round-trip for VenueAsset
+├── VenueTextContentTest.java     # Getter/setter round-trip for VenueTextContent
+├── VenueShareTest.java           # Getter/setter round-trip for VenueShare
+├── VenueSmartNoteTest.java       # Getter/setter round-trip for VenueSmartNote
+├── MasterVenueTest.java          # Getter/setter round-trip for MasterVenue
+├── MasterVenueAssetTest.java     # Getter/setter round-trip for MasterVenueAsset
+├── MasterVenueExternalTest.java  # Getter/setter round-trip for MasterVenueExternal
+└── VenueEmbeddingTextTest.java   # Embedding-text projection, incl. null/blank branches
 ```
 
 Tenant-scoped types (`Venue`, `VenueAsset`, `VenueMetadata`) land in the same flat `venue` package, not in a `tenant/` sub-package.
@@ -74,6 +85,10 @@ A method on a mapper interface needs its statement in the matching XML in the sa
 ### Compatibility
 
 The artifact is consumed by three services. Adding a type or a field is compatible. Changing a field's type, renaming a type, or removing a mapper method is **breaking for all consumers at once** — check all three before editing.
+
+### Tests
+
+Unit tests are the getter/setter round-trip for every row model, plus the null/blank branches of `VenueEmbeddingText`. They use JUnit 5 and AssertJ only — no Spring context, no database, no external services. A new row model gets a `*Test` in the same flat package; keep tests dependency-free and happy-path.
 
 ### Javadoc
 
