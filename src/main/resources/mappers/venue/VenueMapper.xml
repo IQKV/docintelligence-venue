@@ -99,6 +99,11 @@
         <include refid="venueSearchFilters"/>
     </select>
 
+    <!-- Tenant-wide total, regardless of owner or visibility. -->
+    <select id="countAll" resultType="long">
+        SELECT COUNT(*) FROM venues
+    </select>
+
     <!-- Sets the embedding for one venue without touching any other field.
          Used by the embedding service and the backfill scheduler. -->
     <update id="updateEmbedding">
@@ -141,7 +146,7 @@
 
     <!-- Personal workspace scope: the user's own venues plus the ones shared with them, so
          records from different personal users in t_platform never mix. -->
-    <sql id="venuePersonalFilters">
+    <sql id="venuePersonalOwnerScope">
         WHERE (
             created_by = #{userId}
             OR EXISTS (
@@ -150,6 +155,10 @@
                 AND shared_with_user_id = #{userId}
             )
         )
+    </sql>
+
+    <sql id="venuePersonalFilters">
+        <include refid="venuePersonalOwnerScope"/>
         <if test="search != null and search != ''">
             AND (LOWER(name) LIKE LOWER(CONCAT('%', #{search}, '%'))
             OR LOWER(address) LIKE LOWER(CONCAT('%', #{search}, '%'))
@@ -180,6 +189,14 @@
         SELECT COUNT(*)
         FROM venues
         <include refid="venuePersonalFilters"/>
+    </select>
+
+    <!-- Personal workspace total: the user's own venues plus the ones shared with them,
+         without keyword or city filters. -->
+    <select id="countPersonal" resultType="long">
+        SELECT COUNT(*)
+        FROM venues
+        <include refid="venuePersonalOwnerScope"/>
     </select>
 
     <sql id="venueOrgFilters">

@@ -81,6 +81,16 @@ public interface VenueMapper {
   long countSearch(@Param("search") String search, @Param("city") String city);
 
   /**
+   * Counts every venue in the active tenant schema, regardless of owner or visibility.
+   *
+   * <p>Filter-free counterpart of {@link #countSearch(String, String)}. Useful for tenant-wide
+   * totals such as plan-tier venue quotas and dashboards.
+   *
+   * @return total number of venues in the active tenant schema
+   */
+  long countAll();
+
+  /**
    * Sets the {@code embedding} column for a single venue without touching any other field.
    * Intended for use by the embedding service and the backfill scheduler.
    *
@@ -158,6 +168,17 @@ public interface VenueMapper {
   long countSearchPersonal(@Param("userId") UUID userId,
                            @Param("search") String search,
                            @Param("city") String city);
+
+  /**
+   * Counts the venues one user owns or has been given access to in the personal workspace
+   * ({@code t_platform}) — the same owner-or-share scope as
+   * {@link #searchPersonal(UUID, String, String, String, String, int, int)} but without the
+   * keyword or city filters. Counts the user's own venues plus any shared with them.
+   *
+   * @param userId the requesting user
+   * @return total number of venues the user owns or has a share on
+   */
+  long countPersonal(@Param("userId") UUID userId);
 
   /**
    * Keyword, city and visibility search over all venues in an org-tenant schema.
