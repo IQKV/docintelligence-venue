@@ -90,4 +90,13 @@
         SELECT COUNT(*) FROM venue_assets WHERE venue_id = #{venueId} AND asset_type != 'PHOTO'
     </select>
 
+    <select id="countAll" resultType="long">
+        SELECT COUNT(*) FROM venue_assets
+    </select>
+
+    <!-- COALESCE so an empty tenant yields 0, not NULL — MyBatis maps a NULL sum to a long primitive. -->
+    <select id="sumSizeBytes" resultType="long">
+        SELECT COALESCE(SUM(size_bytes), 0) FROM venue_assets
+    </select>
+
 </mapper>

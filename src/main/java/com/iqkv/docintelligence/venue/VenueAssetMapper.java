@@ -110,6 +110,24 @@ public interface VenueAssetMapper {
   long countDocumentsByVenueId(@Param("venueId") UUID venueId);
 
   /**
+   * Counts every asset in the active tenant schema across all venues — the tenant-wide object
+   * count, the venue-agnostic counterpart of {@link #countByVenueId(UUID)}. Returns {@code 0} when
+   * the tenant has no assets.
+   *
+   * @return total number of assets in the active tenant schema
+   */
+  long countAll();
+
+  /**
+   * Sums {@code size_bytes} over every asset in the active tenant schema across all venues — the
+   * tenant-wide stored bytes. Returns {@code 0} when the tenant has no assets, so an empty tenant
+   * never surfaces as an unmapped {@code null}.
+   *
+   * @return total stored bytes in the active tenant schema
+   */
+  long sumSizeBytes();
+
+  /**
    * Permanently deletes the asset row with the given id. A no-op when no such row exists.
    *
    * @param id the asset to delete
