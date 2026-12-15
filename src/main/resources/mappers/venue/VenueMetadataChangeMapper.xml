@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.iqkv.docintelligence.venue.VenueMetadataChangeMapper">
+
+    <!-- Tenant-scoped: statements are unqualified by schema. The MyBatisSchemaInterceptor in each
+         consuming service sets search_path to t_{tenantKey}, public before every statement, so
+         'venue_metadata_changes' resolves to the active tenant schema. -->
+
+    <resultMap id="venueMetadataChangeResultMap"
+               type="com.iqkv.docintelligence.venue.VenueMetadataChange">
+        <id property="id" column="id"/>
+        <result property="venueId" column="venue_id"/>
+        <result property="fieldGroup" column="field_group"/>
+        <result property="fieldName" column="field_name"/>
+        <result property="oldValue" column="old_value"
+                typeHandler="com.iqkv.foundation.mybatis.util.JsonTypeHandler"/>
+        <result property="newValue" column="new_value"
+                typeHandler="com.iqkv.foundation.mybatis.util.JsonTypeHandler"/>
+        <result property="changeSource" column="change_source"/>
+        <result property="createdBy" column="created_by"/>
+        <result property="createdAt" column="created_at"/>
+    </resultMap>
+
+    <sql id="venueMetadataChangeColumns">
+        id, venue_id, field_group, field_name, old_value, new_value, change_source, created_by, created_at
+    </sql>
+
+    <insert id="insert" parameterType="com.iqkv.docintelligence.venue.VenueMetadataChange">
+        INSERT INTO venue_metadata_changes
+        (id, venue_id, field_group, field_name, old_value, new_value, change_source, created_by)
+        VALUES
+        (#{id}, #{venueId}, #{fieldGroup}, #{fieldName},
+        #{oldValue, jdbcType=OTHER, typeHandler=com.iqkv.foundation.mybatis.util.JsonTypeHandler},
+        #{newValue, jdbcType=OTHER, typeHandler=com.iqkv.foundation.mybatis.util.JsonTypeHandler},
+        #{changeSource}, #{createdBy})
+    </insert>
+
+    <!-- Per-field history feed, most recent change first. -->
+    <select id="findByVenueAndField" resultMap="venueMetadataChangeResultMap">
+        SELECT <include refid="venueMetadataChangeColumns"/>
+        FROM venue_metadata_changes
+        WHERE venue_id = #{venueId}
+        AND field_name = #{fieldName}
+        ORDER BY created_at DESC
+    </select>
+
+    <!-- Per-field history within an optional created_at window, most recent change first. -->
+    <select id="findByVenueAndFieldBetween" resultMap="venueMetadataChangeResultMap">
+        SELECT <include refid="venueMetadataChangeColumns"/>
+        FROM venue_metadata_changes
+        WHERE venue_id = #{venueId}
+        AND field_name = #{fieldName}
+        <include refid="venueMetadataChangeDateFilters"/>
+        ORDER BY created_at DESC
+    </select>
+
+    <!-- Latest change of one field — the field's current provenance. -->
+    <select id="findLatestByVenueAndField" resultMap="venueMetadataChangeResultMap">
+        SELECT <include refid="venueMetadataChangeColumns"/>
+        FROM venue_metadata_changes
+        WHERE venue_id = #{venueId}
+        AND field_name = #{fieldName}
+        ORDER BY created_at DESC
+        LIMIT 1
+    </select>
+
+    <!-- Whole-venue audit feed, most recent change first. -->
+    <select id="findByVenueId" resultMap="venueMetadataChangeResultMap">
+        SELECT <include refid="venueMetadataChangeColumns"/>
+        FROM venue_metadata_changes
+        WHERE venue_id = #{venueId}
+        ORDER BY created_at DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countByVenueId" resultType="long">
+        SELECT COUNT(*)
+        FROM venue_metadata_changes
+        WHERE venue_id = #{venueId}
+    </select>
+
+    <!-- Group-scoped feed (e.g. every 'capacity' field change on the venue). -->
+    <select id="findByVenueAndGroup" resultMap="venueMetadataChangeResultMap">
+        SELECT <include refid="venueMetadataChangeColumns"/>
+        FROM venue_metadata_changes
+        WHERE venue_id = #{venueId}
+        AND field_group = #{fieldGroup}
+        ORDER BY created_at DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countByVenueAndGroup" resultType="long">
+        SELECT COUNT(*)
+        FROM venue_metadata_changes
+        WHERE venue_id = #{venueId}
+        AND field_group = #{fieldGroup}
+    </select>
+
+    <!-- Provenance by author, across all venues, most recent change first. -->
+    <select id="findByCreatedBy" resultMap="venueMetadataChangeResultMap">
+        SELECT <include refid="venueMetadataChangeColumns"/>
+        FROM venue_metadata_changes
+        WHERE created_by = #{createdBy}
+        ORDER BY created_at DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countByCreatedBy" resultType="long">
+        SELECT COUNT(*)
+        FROM venue_metadata_changes
+        WHERE created_by = #{createdBy}
+    </select>
+
+    <!-- Inclusive created_at window; a null bound leaves that side open. Included by every
+         statement whose parameter map carries 'from' and 'to'. -->
+    <sql id="venueMetadataChangeDateFilters">
+        <if test="from != null">
+            AND created_at &gt;= #{from}
+        </if>
+        <if test="to != null">
+            AND created_at &lt;= #{to}
+        </if>
+    </sql>
+
+    <!-- Optional filters, AND-combined; a null filter drops its predicate. -->
+    <sql id="venueMetadataChangeFilters">
+        <where>
+            <if test="venueId != null">
+                AND venue_id = #{venueId}
+            </if>
+            <if test="fieldGroup != null and fieldGroup != ''">
+                AND field_group = #{fieldGroup}
+            </if>
+            <if test="fieldName != null and fieldName != ''">
+                AND field_name = #{fieldName}
+            </if>
+            <if test="changeSource != null and changeSource != ''">
+                AND change_source = #{changeSource}
+            </if>
+            <if test="createdBy != null">
+                AND created_by = #{createdBy}
+            </if>
+            <include refid="venueMetadataChangeDateFilters"/>
+        </where>
+    </sql>
+
+    <select id="search" resultMap="venueMetadataChangeResultMap">
+        SELECT <include refid="venueMetadataChangeColumns"/>
+        FROM venue_metadata_changes
+        <include refid="venueMetadataChangeFilters"/>
+        ORDER BY created_at DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countSearch" resultType="long">
+        SELECT COUNT(*)
+        FROM venue_metadata_changes
+        <include refid="venueMetadataChangeFilters"/>
+    </select>
+
+    <delete id="deleteByVenueId">
+        DELETE FROM venue_metadata_changes WHERE venue_id = #{venueId}
+    </delete>
+
+</mapper>
