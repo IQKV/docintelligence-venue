@@ -2,18 +2,18 @@
 
 ## Project Overview
 
-**Document Intelligence Venue** — shared venue domain model and MyBatis persistence for the DocIntelligence suite. Holds the platform-owned master catalog types and, as the tenant side lands, the tenant-scoped venue types. It is a library: no application class, no HTTP surface.
+**Document Intelligence Venue** — shared venue domain model and MyBatis persistence for the DocIntelligence suite. Holds the platform-owned master catalog types and the tenant-scoped venue types in one flat package. It is a library: no application class, no HTTP surface.
 
 **Key characteristics:**
 
 - Java 25, single Maven module, parent `com.iqkv:boot-parent-pom`
-- One flat package per bounded context — `com.iqkv.docintelligence.venue`; the context is carried by the type name (`MasterVenue` = platform table, `Venue` = tenant table), not by a sub-package
-- Model classes plus the mapper interface and its XML — no services, no Spring beans
+- One flat package — `com.iqkv.docintelligence.venue`. The context is carried by the type name (`MasterVenue` = `public` table, `Venue` = tenant table), not by a sub-package
+- Row models, one stateless projection (`VenueEmbeddingText`), and a mapper interface plus XML per persisted type — no services, no Spring beans
 - `com.iqkv:foundation-mybatis-util` provides the PostgreSQL-native type handlers (JSONB, `vector`, `text[]`, UUID); the mapper XML names the ones it needs by class name. MyBatis itself is `optional` — every consumer already provides it
 - Mapper XML ships in the jar; consumers resolve it through their existing `classpath*:mappers/` scan
-- Unit tests live in `src/test/java` (JUnit 5 + AssertJ, versions managed by the Spring Boot parent) — one `*Test` per row model plus `VenueEmbeddingTextTest`; `./mvnw verify` compiles, runs Checkstyle and the tests, then packages
+- Unit tests live in `src/test/java` (JUnit 5 + AssertJ, versions managed by the Spring Boot parent) — one `*Test` per row model plus `VenueEmbeddingTextTest`. There is no ArchUnit test. `./mvnw verify` compiles, runs Checkstyle and the tests, then packages
 - Checkstyle enforced at `validate` phase via `com.iqkv:checkstyle-config`
-- JaCoCo: ≥ 90% instruction + line + branch coverage per class (`jacoco.skip=true` by default; CI enables it)
+- JaCoCo: ≥ 90% instruction (bundle) and ≥ 90% line + branch per class, and zero missed classes (`jacoco.skip=true` by default; CI enables it)
 
 ## Dependency Relationship
 
@@ -32,38 +32,60 @@ One artifact, three consumers: a change to a shared type compiles in all three a
 ```
 src/main/java/com/iqkv/docintelligence/venue/
 ├── package-info.java
-├── MasterVenue.java              # One row of the platform-owned public.master_venue
-├── MasterVenueMapper.java        # MyBatis reads and writes for public.master_venue
-├── MasterVenueAsset.java         # One asset of a master venue — public.master_venue_asset
-├── MasterVenueAssetMapper.java   # MyBatis reads and writes for public.master_venue_asset
-├── MasterVenueExternal.java # One provider identity of a master venue — public.master_venue_external
-├── MasterVenueExternalMapper.java # MyBatis reads and writes for public.master_venue_external
+├── MasterVenue.java                 # public.master_venue
+├── MasterVenueMapper.java
+├── MasterVenueAsset.java            # public.master_venue_asset
+├── MasterVenueAssetMapper.java
+├── MasterVenueExternal.java         # public.master_venue_external
+├── MasterVenueExternalMapper.java
+├── Venue.java                       # tenant venues
+├── VenueMapper.java
+├── VenueAsset.java                  # tenant venue_assets
+├── VenueAssetMapper.java
+├── VenueTextContent.java            # tenant venue_text_contents
+├── VenueTextContentMapper.java
+├── VenueSmartNote.java              # tenant venue_smart_notes
+├── VenueSmartNoteMapper.java
+├── VenueShare.java                  # tenant venue_shares
+├── VenueShareMapper.java
+├── VenueMetadataChange.java         # tenant venue_metadata_changes
+├── VenueMetadataChangeMapper.java
+└── VenueEmbeddingText.java          # canonical embedder input; no table, no mapper
 
 src/main/resources/mappers/venue/
-├── MasterVenueMapper.xml         # Statements behind MasterVenueMapper — ships in the jar
-├── MasterVenueAssetMapper.xml    # Statements behind MasterVenueAssetMapper — ships in the jar
-└── MasterVenueExternalMapper.xml # Statements behind MasterVenueExternalMapper — ships in the jar
+├── MasterVenueMapper.xml
+├── MasterVenueAssetMapper.xml
+├── MasterVenueExternalMapper.xml
+├── VenueMapper.xml
+├── VenueAssetMapper.xml
+├── VenueTextContentMapper.xml
+├── VenueSmartNoteMapper.xml
+├── VenueShareMapper.xml
+└── VenueMetadataChangeMapper.xml
 
 src/test/java/com/iqkv/docintelligence/venue/
-├── VenueTest.java                # Getter/setter round-trip for Venue
-├── VenueAssetTest.java           # Getter/setter round-trip for VenueAsset
-├── VenueTextContentTest.java     # Getter/setter round-trip for VenueTextContent
-├── VenueShareTest.java           # Getter/setter round-trip for VenueShare
-├── VenueSmartNoteTest.java       # Getter/setter round-trip for VenueSmartNote
-├── MasterVenueTest.java          # Getter/setter round-trip for MasterVenue
-├── MasterVenueAssetTest.java     # Getter/setter round-trip for MasterVenueAsset
-├── MasterVenueExternalTest.java  # Getter/setter round-trip for MasterVenueExternal
-└── VenueEmbeddingTextTest.java   # Embedding-text projection, incl. null/blank branches
+├── MasterVenueTest.java
+├── MasterVenueAssetTest.java
+├── MasterVenueExternalTest.java
+├── VenueTest.java
+├── VenueAssetTest.java
+├── VenueTextContentTest.java
+├── VenueShareTest.java
+├── VenueSmartNoteTest.java
+├── VenueMetadataChangeTest.java
+└── VenueEmbeddingTextTest.java      # null and blank branches of the projection
 ```
 
-Tenant-scoped types (`Venue`, `VenueAsset`, `VenueMetadata`) land in the same flat `venue` package, not in a `tenant/` sub-package.
+Every type stays in this flat package. Do not add a `tenant/` or `master/` sub-package.
 
 ## Design Rules
 
 ### What belongs here
 
-- Venue domain types for both contexts: platform (`MasterVenue`, `MasterVenueAsset`) and tenant (`Venue`, `VenueAsset`, `VenueMetadata`)
-- The MyBatis mapper interfaces for those types, with a matching XML file per mapper
+- Platform row types: `MasterVenue`, `MasterVenueAsset`, `MasterVenueExternal`
+- Tenant row types: `Venue`, `VenueAsset`, `VenueTextContent`, `VenueSmartNote`, `VenueShare`, `VenueMetadataChange`
+- `VenueEmbeddingText` — the shared projection of `Venue` and `MasterVenue` into embedder input
+- The MyBatis mapper interface for each row type, with a matching XML file
 
 ### What does NOT belong here
 
@@ -73,10 +95,18 @@ Tenant-scoped types (`Venue`, `VenueAsset`, `VenueMetadata`) land in the same fl
 - Liquibase changelogs, DDL, and schema creation — `docintelligence-catalog-service` owns every migration
 - Tenant-schema switching (`MyBatisSchemaInterceptor`) and `MyBatisConfig` — each service decides per workload whether a tenant context applies
 - Persistence annotations (JPA, Hibernate)
+- A `MasterVenueAlias` type — `public.master_venue_alias` has no model in this library
+- A separate metadata document type — field-level history is `VenueMetadataChange`; the document itself is the `metadata` string on `Venue` and `MasterVenue`
 
 ### Table ownership
 
-`docintelligence-master-venue-worker` is the sole writer of `public.master_venue`, `public.master_venue_alias`, `public.master_venue_external`, and `public.master_venue_asset`. `docintelligence-catalog-service` reads them for the admin CRUD surface. Nothing in this repository issues DDL.
+`docintelligence-master-venue-worker` is the sole writer of `public.master_venue`, `public.master_venue_alias`, `public.master_venue_external`, and `public.master_venue_asset`. `docintelligence-catalog-service` reads those tables for the admin surface and, with `docintelligence-catalog-processing-worker`, reads and writes the tenant tables (`venues`, `venue_assets`, `venue_text_contents`, `venue_smart_notes`, `venue_shares`, `venue_metadata_changes`). Nothing in this repository issues DDL.
+
+### Schema qualification
+
+`MasterVenueMapper`, `MasterVenueAssetMapper`, and `MasterVenueExternalMapper` name `public` explicitly. Every tenant mapper leaves the table unqualified so `search_path` selects `t_{tenantKey}`. Never prefix a tenant statement with `public.` — that reads the master catalog. `Venue.masterVenueId` is an app-level key only; there is no foreign key from a tenant schema into `public`.
+
+Tenant rows that the application deletes with the venue, because there is no database cascade: `venue_shares`, `venue_smart_notes`, `venue_text_contents`, `venue_metadata_changes`. `venue_assets` does cascade from `venues`.
 
 ### Mapper and XML move together
 
@@ -88,7 +118,7 @@ The artifact is consumed by three services. Adding a type or a field is compatib
 
 ### Tests
 
-Unit tests are the getter/setter round-trip for every row model, plus the null/blank branches of `VenueEmbeddingText`. They use JUnit 5 and AssertJ only — no Spring context, no database, no external services. A new row model gets a `*Test` in the same flat package; keep tests dependency-free and happy-path.
+Unit tests are the getter/setter round-trip for every row model, plus the null and blank branches of `VenueEmbeddingText`. They use JUnit 5 and AssertJ only — no Spring context, no database, no external services. A new row model gets a `*Test` in the same flat package; keep tests dependency-free and happy-path. Mapper XML is not executed here; a statement change is proved in the consuming service.
 
 ### Javadoc
 
@@ -166,8 +196,10 @@ Never cut: validation at trust boundaries, error handling that prevents data los
 
 ## Security
 
-- `MasterVenue.metadata` holds raw JSONB canonical metadata collected from public sources — treat venue names, addresses, phone numbers, and emails as personal data; no real values in tests, fixtures, or Javadoc examples.
-- Mapper XML binds every value as a parameter — never interpolate a value into a statement with `${}`.
+- `MasterVenue.metadata` and `Venue.metadata` hold raw JSONB. Treat venue names, addresses, phone numbers, and emails as personal data; no real values in tests, fixtures, or Javadoc examples. `VenueMetadataChange.oldValue` / `newValue` are the same document split into field-level JSON.
+- `VenueSmartNote.content` is HTML stored as the editor produced it. Sanitising before render belongs to the consumer; this library does not parse or clean it.
+- `VenueShare` and `created_by` / `author_id` columns carry user UUIDs. Keep examples synthetic.
+- Mapper XML binds every value as a parameter — never interpolate a value into a statement with `${}`. Sort direction is chosen with a fixed `<choose>` allow-list (`ASC` / `DESC`), not string substitution.
 - No credentials, connection strings, or tokens in source, tests, or Javadoc examples.
 
 ## AI Agent Development Guidelines
@@ -245,16 +277,16 @@ A task is evaluated as done only when all of the following hold:
 
 ### Required gates by change type
 
-| Change type                             | Required gates                                                                           |
-| --------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Any change                              | `./mvnw -q compile`, then the narrowest targeted `./mvnw test -Dtest=ClassName`          |
-| New or changed model type               | Unit test covering the type, then full `./mvnw verify`                                   |
-| Mapper interface or XML change          | Statement/interface pair checked against a service-level test, then full `./mvnw verify` |
-| Type handler change                     | Unit test for the handler, then full `./mvnw verify`                                     |
-| Public API change (type, field, method) | Check all three consuming services, then full `./mvnw verify`                            |
-| Package move or `package-info` change   | ArchUnit package-structure test, then full `./mvnw verify`                               |
-| Dependency or build config              | Full `./mvnw verify`                                                                     |
-| Javadoc or `AGENTS.md` only             | No code gate — state that none applies                                                   |
+| Change type                             | Required gates                                                                                                                          |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Any change                              | `./mvnw -q compile`, then the narrowest targeted `./mvnw test -Dtest=ClassName`                                                         |
+| New or changed model type               | Unit test covering the type, then full `./mvnw verify`                                                                                  |
+| Mapper interface or XML change          | Statement/interface pair checked against a service-level test, then full `./mvnw verify`                                                |
+| Type handler change                     | Do not add one here — handlers live in `foundation-mybatis-util`. A mapper that starts naming a handler still runs full `./mvnw verify` |
+| Public API change (type, field, method) | Check all three consuming services, then full `./mvnw verify`                                                                           |
+| Package move or `package-info` change   | Stay in the flat package (no ArchUnit test in this module), then full `./mvnw verify`                                                   |
+| Dependency or build config              | Full `./mvnw verify`                                                                                                                    |
+| Javadoc or `AGENTS.md` only             | No code gate — state that none applies                                                                                                  |
 
 ### Ordering
 

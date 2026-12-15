@@ -19,10 +19,11 @@
  *
  * <p>One flat package for the whole venue bounded context: platform-owned master catalog types
  * and tenant-scoped types live side by side, and the context is carried by the type name rather
- * than by a sub-package. {@code MasterVenue} is a row of the platform-level
- * {@code public.master_venue} reference dataset; the tenant-scoped types ({@code Venue},
- * {@code VenueAsset}) read and write a tenant schema
- * ({@code t_{tenantKey}}).
+ * than by a sub-package. {@code MasterVenue} and its satellites are rows of the platform-level
+ * {@code public} reference dataset; the tenant-scoped types ({@code Venue} and its satellites)
+ * read and write a tenant schema ({@code t_{tenantKey}}). {@code VenueEmbeddingText} is the one
+ * non-row type: the canonical text both a tenant venue and a master venue feed to the embedding
+ * model.
  *
  * <h2>Main Components</h2>
  * <ul>
@@ -55,9 +56,23 @@
  *   <li>{@code VenueSmartNote} — a user-authored sticky note attached to a tenant venue; a row
  *       of the tenant-scoped {@code venue_smart_notes} table; carries a title, HTML content,
  *       a background colour, a {@code text[]} tags array, the author UUID, an optional link to
- *       a {@code venue_assets} row, and an explicit {@code sort_order};
+ *       a {@code venue_assets} row, a pin flag, and an explicit {@code sort_order};
  *       {@code VenueSmartNoteMapper} and {@code mappers/venue/VenueSmartNoteMapper.xml}
  *       back it</li>
+ *   <li>{@code VenueShare} — a collaboration grant on a tenant venue, a row of the
+ *       tenant-scoped {@code venue_shares} table; role is {@code ADMIN} or {@code EDITOR}.
+ *       In a personal workspace ({@code t_platform}) it is how a non-owner reads the venue;
+ *       in an org schema it raises a member above the default read.
+ *       {@code VenueShareMapper} and {@code mappers/venue/VenueShareMapper.xml} back it</li>
+ *   <li>{@code VenueMetadataChange} — one append-only change of a {@code {group, field}} pair
+ *       inside {@code Venue.metadata}; a row of the tenant-scoped
+ *       {@code venue_metadata_changes} table. Values are raw JSON. Origin is {@code MANUAL},
+ *       {@code ENRICHMENT}, or {@code IMPORT}.
+ *       {@code VenueMetadataChangeMapper} and
+ *       {@code mappers/venue/VenueMetadataChangeMapper.xml} back it</li>
+ *   <li>{@code VenueEmbeddingText} — builds the embedder input from the name, address, city,
+ *       and metadata of a {@code Venue} or a {@code MasterVenue}. No table and no mapper; every
+ *       producer calls it so the same venue cannot receive two different vectors</li>
  * </ul>
  *
  * <h2>What Stays Out</h2>
