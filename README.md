@@ -1,4 +1,4 @@
-# Document Intelligence Venue 📍
+# Document Intelligence Venue
 
 Shared venue domain model and MyBatis persistence for the DocIntelligence suite. One library, consumed by every service that reads or writes the venue tables.
 
